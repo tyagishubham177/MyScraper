@@ -1,7 +1,9 @@
 [![License](https://img.shields.io/badge/license-Unlicense-blue.svg?logo=unlicense&logoColor=white&style=flat)](http://unlicense.org/)
 
 # 🥤 Amul Tracker
-**Amul Tracker** is a cheeky little bot that keeps an eye on Amul’s online store so you don’t have to. Specifically, it watches for the elusive *High-Protein Rose Lassi (Pack of 30)* that tends to vanish from stock faster than free doughnuts in the office. When the amul products are back on the menu, this tool **alerts you immediately** – giving you a fighting chance to snag it before it’s gone again. The best part? It runs entirely on free tiers (GitHub Actions and Vercel), so you get round-the-clock monitoring without burning a hole in your pocket.
+
+**Stock monitoring is paused.** Amul returned HTTP 403 before the Watchdog could determine stock. [Amul Shop’s terms](https://shop.amul.com/en/page/terms-condition) prohibit automated monitoring. Until there is an Amul-approved source, use **Notify Me** where available on [Amul Shop](https://shop.amul.com/en/collection/power-of-protein).
+
 # 🚀 MyScraper: Status Dashboard
 
 Stay updated on the health, hygiene, and hustle of the MyScraper project. Here’s your badge-powered cockpit 🛸✨
@@ -29,10 +31,9 @@ Stay updated on the health, hygiene, and hustle of the MyScraper project. Here�
 
 ## Key Features
 
-* ⏰ **Automated Stock Checks:** Leverages [GitHub Actions](https://docs.github.com/en/actions) to run a stock-check script every 2 hours (cron schedule `0 */2 * * *`). No server needed – GitHub’s runners do the heavy lifting for free.
+* ⏰ **Stock Checks (paused):** The Watchdog previously ran stock checks in GitHub Actions.
 * 🧹 **Monthly Cleanup:** A scheduled job prunes recipients that have no subscriptions on the 26th of each month.
-* 🕵️ **Headless Browser Scraping:** Uses [Playwright](https://playwright.dev) to spin up a headless browser and navigate to the product page like a real user. This means it can handle dynamic content (and Amul’s pesky pincode modal) to reliably detect the “Add to Cart” button.
-* 📢 **Instant Notifications:** Fires off an alert as soon as the product is in stock. By default, it sends a **fancy email** with the product link and a celebratory message. (The code originally included SMS support via Fast2SMS – you can re-enable it if you’re feeling nostalgic or need text messages 🚀).
+* 📢 **Stock Alerts (paused):** Stock alerts depend on a verified stock result.
 * 👥 **Multi-Product & Multi-User Support:** Not limited to lassi – you can configure *any number of products* (as long as they’re on Amul’s shop) to watch. Multiple recipients can subscribe to different products with customizable notification windows (e.g., only get alerts during daytime).
 * 💻 **Optional Web Dashboard:** Includes a lightweight web interface (deployable on [Vercel](https://vercel.com) with one click) that lets you:
 
@@ -40,7 +41,6 @@ Stay updated on the health, hygiene, and hustle of the MyScraper project. Here�
   * View recent check runs and outcomes (including an archive of screenshots for each run).
   * Add or remove products to track, and manage recipient subscriptions without digging into code.
     * **Admin Email Blasts:** Send custom emails (HTML or plain text) to specific user groups. Choose from all users, subscribers (active or paused), just the paused subscribers, only the active ones, non-subscribers, or simply yourself as the admin. All recipients are placed in BCC for privacy. The modal shows who will receive the blast and lets you add or remove addresses just like an email client. This is useful for announcements or targeted communication.
-  * Toggle the monitoring on/off (requires admin login) in case you need to pause the chaos.
    
 * 📝 **Detailed Logging & Artifacts:** Every run saves a screenshot of the product page (so you know what it looked like when marked in-stock or out-of-stock). There’s also a summary email after each run listing which notifications were sent and which were skipped (and why). It’s like a report card for each cycle.
 
@@ -63,7 +63,7 @@ Ready to catch some Lassi? Here’s how to set up the project:
    playwright install chromium
    ```
 
-   (The GitHub Actions workflow takes care of installing Chromium on the runner, so you only need this step for local runs.)
+   The paused Watchdog workflow only reports its status and does not install Chromium.
 
 2. **Configure Environment Variables**
    The script uses certain environment variables for configuration. When running locally, you can put these in a `.env` file at the project root (the code will pick it up via [python-dotenv](https://pypi.org/project/python-dotenv/) if installed, or you can export them in your shell). When using GitHub Actions or Vercel, set these as repository secrets and environment variables respectively.
@@ -86,38 +86,25 @@ Ready to catch some Lassi? Here’s how to set up the project:
      * `JWT_SECRET` – A secret key to sign JWT tokens for the admin session (any random string, the longer the better).
      * *(These last variables are only needed if deploying the web UI on Vercel.)*
 
-3. **Run the Stock Checker Locally (optional)**
-   You can execute the Python script directly to verify everything is working:
+3. **Check the Watchdog status in GitHub Actions**
+   A manual run of **Amul Watchdog** reports that stock is unknown and ends as a failed run. The Watchdog does not run on a schedule or on push while monitoring is paused.
 
-   ```bash
-   python scripts/check_stock.py
-   ```
-
-   The script will open a headless browser, navigate to the product page, input the pincode, and report the stock status. You’ll see console logs for each step (e.g., “Page loaded”, “Add to Cart enabled: visible”, etc.), and it will save a screenshot in the `artifacts/` folder. If an item is in stock and you’ve configured email/SMS, it will attempt to send out notifications. (Don’t worry, it also logs if it actually sent or if it skipped due to time windows or missing config.)
-
-4. **Set Up Automated Checks with GitHub Actions**
-  The real magic is in automation. By default, this repository includes a workflow file at `.github/workflows/schedule.yml` that is set to run the check every 2 hours. In addition, dependency updates are handled by `.github/dependabot.yml`. To set it up:
-
-   * Fork this repo to your own GitHub account (or push it to a new repo under your account).
-   * In your repository settings, add the required secrets (those environment vars from step 2) – at the very least `PINCODE`, and the SMTP settings if you want email alerts. Fast2SMS keys if you use that.
-  * GitHub Actions should be enabled by default; if not, enable them. The “Amul Watchdog” and “Scorecard supply-chain security” workflows will run automatically.
-  * **Manual trigger:** Both workflows can also be started on-demand from the Actions tab using the **Run workflow** button – handy for testing changes without waiting for the next scheduled run.
-
-5. **(Optional) Deploy the Web Dashboard**
+4. **(Optional) Deploy the Web Dashboard**
    If you want the fancy dashboard to monitor runs and manage configurations in a nicer way:
 
    * Have a Vercel account (free tier is fine).
    * Create a new project and select your fork of this repository. Vercel will detect the `web/` directory and deploy it as a static/frontend app with serverless functions. (It’s built to work with the Vercel platform out-of-the-box.)
    * Set the environment variables on Vercel for your project (particularly the `GH_*` ones, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, etc. from step 2 above). Ensure the variables related to GitHub match your repo and token.
    * Deploy the app. Once deployed, visit the URL. You should see a login screen. Log in with the admin credentials you configured.
-   * After login, you’ll see the current status (whether the GitHub Action schedule is active), a list of recent runs with their timestamps and outcomes, and sections to add products or recipients. You can add new product URLs to watch, add recipients (email addresses to notify), and subscribe recipients to products – all through this UI. No coding or manual JSON editing required 🎉.
-   * You can also toggle the scheduler on/off (for example, turn it off after you finally secure your lassi stock, and back on when you need it again). The dashboard communicates with GitHub via the token to do this.
+   * After login, you’ll see the workflow’s GitHub Actions state, recent runs and their outcomes, and settings for products, recipients, and subscriptions. A workflow can be enabled in GitHub Actions while stock monitoring is paused.
    * The admin login remembers your email in browser storage so switching modes is seamless.
    * Inside the admin settings pane, use **Switch to User Mode** to open the user dashboard with that saved email.
    * When the user dashboard is opened from admin, a **Back to Admin** option lets you return to the management view.
    * **Security note:** admin tokens and emails live in `localStorage`. On shared machines, be sure to logout or clear the browser storage to avoid unintended access.
 
 ## Usage Examples
+
+The examples below describe the Watchdog when stock monitoring is available.
 
 * **Basic CLI Usage:** The simplest use-case is letting the GitHub Action run and notify you. As long as your secrets are set, you’ll get an email alert saying “🚀 Stock Alert! 🚀 ... *Product Name* is back in stock!” with a link to the product page. If you configured SMS (and uncommented the code for Fast2SMS), you’d get a text like “ALERT: *Product Name* is back in stock!” on your phone as well.
 *(Pro tip: The email template even includes a cheeky “Manage Notifications” link that brings you to the web dashboard, in case you decide you need a break from alerts or want to tweak your notification schedule.)*
