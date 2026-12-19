@@ -1,68 +1,16 @@
 name: Amul Watchdog
 
-on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/**'
-      - 'requirements.txt'
-      - '.github/workflows/schedule.yml'
-  schedule:
-    - cron: "*/10 * * * *"   # every 10 min
-  workflow_dispatch:        # manual run button
+on: workflow_dispatch
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   check:
     runs-on: ubuntu-24.04
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: pw-browsers
-    concurrency:
-      group: schedule-${{ github.ref }}
-      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-
-      - uses: actions/setup-python@f677139bbe7f9c59b41e40162b753c062f5d49a3 # v5.3.0
-        with:
-          python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: requirements.txt
-
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        with:
-          path: pw-browsers
-          key: ${{ runner.os }}-playwright-${{ hashFiles('**/requirements.txt') }}
-          restore-keys: ${{ runner.os }}-playwright-
-
-      - name: Install deps
+      - name: Report monitoring paused
         run: |
-          pip install -r requirements.txt -q
-          playwright install chromium
-
-      - name: Run stock checker
-        env:
-          PINCODE:      ${{ secrets.PINCODE }}
-          EMAIL_HOST: ${{ secrets.EMAIL_HOST }}
-          EMAIL_PORT: ${{ secrets.EMAIL_PORT }}
-          EMAIL_HOST_USER: ${{ secrets.EMAIL_HOST_USER }}
-          EMAIL_HOST_PASSWORD: ${{ secrets.EMAIL_HOST_PASSWORD }}
-          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
-          EMAIL_RECIPIENTS: ${{ secrets.EMAIL_RECIPIENTS }}
-          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
-          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
-          ADMIN_MAIL: ${{ secrets.ADMIN_MAIL }}
-          ADMIN_PASSWORD_HASH: ${{ secrets.ADMIN_PASSWORD_HASH }}
-        run: |
-          python scripts/repair_product_links.py
-          python scripts/check_stock.py
-
-        # - name: Upload screenshots  # see how it improves time
-        #   uses: actions/upload-artifact@v4
-        #   with:
-        #     name: screenshots
-        #     path: artifacts
-        #     retention-days: 3
+          message='Amul stock is unknown. Automated checks are paused pending a provider-approved source.'
+          printf '::error::%s\n' "$message"
+          printf '## Amul Watchdog\n\n%s\n\nUse **Notify Me** on [Amul Shop](https://shop.amul.com/en/collection/power-of-protein) where available.\n' "$message" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
